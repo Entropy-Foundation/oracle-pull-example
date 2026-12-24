@@ -9,7 +9,8 @@ components for your specific use case.
 To use the PullServiceClient library, follow these steps:
 
 1. Clone the repository or download the library's source code.
-2. Install the necessary dependencies by running the following command in your project directory:
+2. Install the necessary dependencies by running the following command in your project directory
+   (Node.js 22.12 or newer is required by the Sui SDK):
 
    ```bash
    npm install
@@ -41,11 +42,12 @@ Before using the library, make sure to set up the configuration in the main.js f
    const chainType = 'sui';
    ```
 
-4. Configure the RPC URL for the desired blockchain network:
+4. Configure the gRPC URL of a Sui full node for the desired network. The public full nodes no longer serve
+   JSON-RPC, so the client connects over gRPC:
 
    ```js
-   const rpcUrl = suiSdk.getFullnodeUrl('testnet');
-   const suiClient = new suiSdk.SuiClient({ url: rpcUrl });
+   const rpcUrl = 'https://fullnode.testnet.sui.io:443';
+   const suiClient = new SuiGrpcClient({ network: 'testnet', baseUrl: rpcUrl });
    ```
 
 # Customization
@@ -73,14 +75,14 @@ following components:
          txb.object(response.oracle_holder_object),
          txb.object(response.merkle_root_object),
          txb.object(CLOCK),
-         txb.pure(bytes, "vector<u8>"),
+         txb.pure.vector("u8", bytes),
       ]
    });
    ```
 
 4. **Private Key Signing**: Sign the transaction with the appropriate private key:
    ```bash
-   const raw = suiUtils.fromB64("<PRIVATE KEY BASE64>");
+   const raw = suiUtils.fromBase64("<PRIVATE KEY BASE64>");
    ```
 
 # Running the Application

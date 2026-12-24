@@ -1,12 +1,10 @@
-const suiSdk = require("@mysten/sui.js/client");
-const rpcUrl = suiSdk.getFullnodeUrl('testnet');
-const suiClient = new suiSdk.SuiClient({ url: rpcUrl });
+const { SuiGrpcClient } = require("@mysten/sui/grpc");
+const rpcUrl = 'https://fullnode.testnet.sui.io:443'; // gRPC endpoint of the Sui full node
+const suiClient = new SuiGrpcClient({ network: 'testnet', baseUrl: rpcUrl });
 
-const suiTx = require("@mysten/sui.js/transactions");
-const suiKeypair = require("@mysten/sui.js/keypairs/ed25519");
-const suiUtils = require("@mysten/sui.js/utils");
-
-const suiBsc = require("@mysten/sui.js/bcs");
+const suiTx = require("@mysten/sui/transactions");
+const suiKeypair = require("@mysten/sui/keypairs/ed25519");
+const suiUtils = require("@mysten/sui/utils");
 
 const PullServiceClient = require("./pullServiceClient");
 const CLOCK = "0x6";
@@ -38,7 +36,7 @@ async function callContract(response) {
     const moduleName = "<CONTRACT MODULE>"; // Module name of your contract. Ex. pull_example
     const functionName = "<CONTRACT FUNCTION>"; // Module function name of your contract. Ex. get_pair_price
 
-    let txb = new suiTx.TransactionBlock();
+    let txb = new suiTx.Transaction();
 
     let buffer = Buffer.from(response.proof_bytes, 'hex');
 
@@ -49,15 +47,23 @@ async function callContract(response) {
             txb.object(response.oracle_holder_object),
             txb.object(response.merkle_root_object),
             txb.object(CLOCK),
-            txb.pure(Array.from(buffer), "vector<u8>"),
+            txb.pure.vector("u8", Array.from(buffer)),
         ]
     });
 
-    const raw = suiUtils.fromB64("<PRIVATE KEY BASE64>"); // Your wallet private in base64 format
+    const raw = suiUtils.fromBase64("<PRIVATE KEY BASE64>"); // Your wallet private in base64 format
     let signer = suiKeypair.Ed25519Keypair.fromSecretKey(raw.slice(1));
 
-    const result = await suiClient.signAndExecuteTransactionBlock({ transactionBlock: txb, signer });
+    const result = await suiClient.signAndExecuteTransaction({ transaction: txb, signer });
     console.log({ result });
+
+    // The call resolves once the network has executed the transaction, also when the contract aborted it.
+    const transaction = result.Transaction ?? result.FailedTransaction;
+    if (transaction.status.success) {
+        console.log("Transaction succeeded, digest:", transaction.digest);
+    } else {
+        console.error("Transaction failed, digest:", transaction.digest, "error:", transaction.status.error?.message);
+    }
 }
 
 main();
