@@ -17,6 +17,17 @@ use crate::types::{SupraAccountResponse, SupraTransaction};
 
 const MODULE: &str = "<CONTRACT MODULE>"; // Module name of your contract. Ex. pull_example
 const ENTRY: &str = "<CONTRACT FUNCTION>"; // Module function name of your contract. Ex. get_pair_price
+/// Minimum gas unit price (in quants) accepted by the Supra testnet.
+///
+/// Supra raised the minimum `gas_price_per_unit` 1000x, from 100 to 100,000
+/// quants, under governance proposal SUP #3 (https://vote.supra.com/proposal/3).
+/// Transactions built with the old 100-quants default are rejected at
+/// simulation/submission with `GAS_UNIT_PRICE_BELOW_MIN_BOUND` (see
+/// Entropy-Foundation/oracle-pull-example#17).
+/// Live value, verified 2026-12-06:
+/// `GET https://rpc-testnet.supra.com/rpc/v3/transactions/estimate_gas_price`
+/// returns `{"min_configured_gas_price":100000, ...}`.
+const MIN_GAS_UNIT_PRICE: u64 = 100_000;
 const SUPRA_TX_PATH: &str = "/rpc/v1/transactions/submit";
 const SUPRA_ACCOUNTS_PATH: &str = "rpc/v1/accounts/";
 const SUPRA_CHAIN_ID_PATH: &str = "rpc/v1/transactions/chain_id";
@@ -153,6 +164,7 @@ impl Account {
         gas_limit: u64,
     ) -> Result<SignedTransaction, ConnectorError> {
         let transaction_factory = TransactionFactory::new(ChainId::new(chain_id))
+            .with_gas_unit_price(MIN_GAS_UNIT_PRICE)
             .with_max_gas_amount(gas_limit)
             .with_transaction_expiration_time(300);
         let raw_tx = transaction_factory

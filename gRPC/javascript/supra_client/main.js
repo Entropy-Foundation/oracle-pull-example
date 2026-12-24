@@ -37,6 +37,18 @@ async function callContract(response) {
 
     console.log("Account address:", account.address());
 
+    // Minimum gas unit price (in quants) accepted by the Supra testnet.
+    // Supra raised the minimum `gas_price_per_unit` 1000x, from 100 to 100,000
+    // quants, under governance proposal SUP #3 (https://vote.supra.com/proposal/3).
+    // Without an explicit price the SDK builds the transaction with the old
+    // 100-quants default, which the testnet now rejects at simulation with
+    // `GAS_UNIT_PRICE_BELOW_MIN_BOUND` (see
+    // Entropy-Foundation/oracle-pull-example#17).
+    // Live value, verified 2026-12-06:
+    // `GET https://rpc-testnet.supra.com/rpc/v3/transactions/estimate_gas_price`
+    // returns `{"min_configured_gas_price":100000, ...}`.
+    const MIN_GAS_UNIT_PRICE = 100000n;
+
     let supraRawTransaction = await supra_client.createRawTxObject(
         account.address(),
         (
@@ -46,7 +58,8 @@ async function callContract(response) {
         moduleName,
         functionName, [], [
             BCS.bcsSerializeBytes(response.proof_bytes)
-        ]
+        ],
+        { gasUnitPrice: MIN_GAS_UNIT_PRICE }
     );
 
     let supraTransferRawTransactionSerializer = new BCS.Serializer();
